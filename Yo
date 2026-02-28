@@ -1,0 +1,161 @@
+-- [[ ZENO DUELS - RED & BLACK EDITION ]]
+repeat task.wait() until game:IsLoaded()
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+local Player = Players.LocalPlayer
+
+-- [[ THEME CONFIGURATION ]]
+local C = {
+    bg = Color3.fromRGB(10, 0, 0),        -- Deep Obsidian
+    accent = Color3.fromRGB(255, 0, 0),    -- Blood Red
+    accentLight = Color3.fromRGB(255, 70, 70),
+    accentDark = Color3.fromRGB(130, 0, 0),
+    text = Color3.fromRGB(255, 255, 255),
+    textDim = Color3.fromRGB(150, 0, 0),
+    border = Color3.fromRGB(80, 0, 0)
+}
+
+-- [ Settings & Variables ]
+local Enabled = {
+    SpeedBoost = false, AntiRagdoll = false, SpinBot = false,
+    SpeedWhileStealing = false, AutoSteal = false, Unwalk = false,
+    Optimizer = false, Galaxy = false, SpamBat = false,
+    BatAimbot = false, AutoWalkEnabled = false, AutoRightEnabled = false
+}
+
+local Values = {
+    BoostSpeed = 30, SpinSpeed = 30, StealingSpeedValue = 29,
+    STEAL_RADIUS = 20, STEAL_DURATION = 1.3
+}
+
+-- [[ GUI CONSTRUCTION ]]
+local sg = Instance.new("ScreenGui", Player.PlayerGui)
+sg.Name = "ZenoDuels_Red"
+sg.ResetOnSpawn = false
+
+-- Main Window
+local main = Instance.new("Frame", sg)
+main.Name = "Main"
+main.Size = UDim2.fromOffset(560, 740)
+main.Position = UDim2.new(0.5, -280, 0.5, -370)
+main.BackgroundColor3 = C.bg
+main.BorderSizePixel = 0
+main.Active = true
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 14)
+
+-- Red Glow Border
+local mainStroke = Instance.new("UIStroke", main)
+mainStroke.Thickness = 2
+mainStroke.Color = C.accentDark
+
+-- Header
+local header = Instance.new("Frame", main)
+header.Size = UDim2.new(1, 0, 0, 60)
+header.BackgroundTransparency = 1
+
+local titleLabel = Instance.new("TextLabel", header)
+titleLabel.Size = UDim2.new(1, -120, 1, 0)
+titleLabel.Position = UDim2.fromOffset(20, 0)
+titleLabel.Text = "ZENO DUELS"
+titleLabel.TextColor3 = C.accent
+titleLabel.Font = Enum.Font.GothamBlack
+titleLabel.TextSize = 26
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.BackgroundTransparency = 1
+
+-- MINIMIZE BUTTON
+local minBtn = Instance.new("TextButton", header)
+minBtn.Size = UDim2.fromOffset(35, 35)
+minBtn.Position = UDim2.new(1, -50, 0.5, -17)
+minBtn.BackgroundColor3 = Color3.fromRGB(30, 0, 0)
+minBtn.Text = "-"
+minBtn.TextColor3 = C.text
+minBtn.Font = Enum.Font.GothamBold
+minBtn.AutoButtonColor = true
+Instance.new("UICorner", minBtn)
+
+-- CONTENT CONTAINER (Everything inside here minimizes)
+local content = Instance.new("Frame", main)
+content.Size = UDim2.new(1, 0, 1, -60)
+content.Position = UDim2.fromOffset(0, 60)
+content.BackgroundTransparency = 1
+content.ClipsDescendants = true
+
+-- Toggle Minimize Logic
+local isMinimized = false
+minBtn.MouseButton1Click:Connect(function()
+    isMinimized = not isMinimized
+    content.Visible = not isMinimized
+    
+    local targetSize = isMinimized and UDim2.fromOffset(560, 60) or UDim2.fromOffset(560, 740)
+    TweenService:Create(main, TweenInfo.new(0.4, Enum.EasingStyle.Quart), {Size = targetSize}):Play()
+    
+    minBtn.Text = isMinimized and "+" or "-"
+end)
+
+-- [ Example Row Generator for Red/Black Toggles ]
+local function createRedToggle(parent, name, yPos, enabledKey)
+    local row = Instance.new("Frame", parent)
+    row.Size = UDim2.new(1, -20, 0, 45)
+    row.Position = UDim2.new(0, 10, 0, yPos)
+    row.BackgroundTransparency = 1
+
+    local label = Instance.new("TextLabel", row)
+    label.Size = UDim2.new(0.7, 0, 1, 0)
+    label.Text = name
+    label.TextColor3 = C.text
+    label.Font = Enum.Font.GothamMedium
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.BackgroundTransparency = 1
+
+    local toggle = Instance.new("TextButton", row)
+    toggle.Size = UDim2.new(0, 50, 0, 25)
+    toggle.Position = UDim2.new(1, -60, 0.5, -12)
+    toggle.BackgroundColor3 = Color3.fromRGB(40, 0, 0)
+    toggle.Text = ""
+    Instance.new("UICorner", toggle).CornerRadius = UDim.new(1, 0)
+
+    local circle = Instance.new("Frame", toggle)
+    circle.Size = UDim2.new(0, 21, 0, 21)
+    circle.Position = UDim2.new(0, 2, 0.5, -10)
+    circle.BackgroundColor3 = C.text
+    Instance.new("UICorner", circle).CornerRadius = UDim.new(1, 0)
+
+    toggle.MouseButton1Click:Connect(function()
+        Enabled[enabledKey] = not Enabled[enabledKey]
+        local active = Enabled[enabledKey]
+        TweenService:Create(toggle, TweenInfo.new(0.2), {BackgroundColor3 = active and C.accent or Color3.fromRGB(40, 0, 0)}):Play()
+        TweenService:Create(circle, TweenInfo.new(0.2), {Position = active and UDim2.new(1, -23, 0.5, -10) or UDim2.new(0, 2, 0.5, -10)}):Play()
+    end)
+end
+
+-- Example usage
+createRedToggle(content, "Speed Boost", 10, "SpeedBoost")
+createRedToggle(content, "Auto Steal", 60, "AutoSteal")
+createRedToggle(content, "Bat Aimbot", 110, "BatAimbot")
+
+-- [[ DRAGGING SYSTEM ]]
+local dragging, dragInput, dragStart, startPos
+main.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true; dragStart = input.Position; startPos = main.Position
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+end)
+
+print("Zeno Duels Loaded Successfully.")
